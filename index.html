@@ -1126,14 +1126,17 @@ function speakCur(){const c=vc;if(!c)return;clearTimeout(vTimer);c.wait=false;
   u.onstart=()=>{if(vc!==c||c.u!==u||c.started)return;c.started=performance.now();c.hadStart=true;vStartN++;vCount();vStarted();
     if(c.st){const f=c.st;c.st=null;f();}   // a fala começou: o efeito visual da etapa acontece agora
     // começou: prazo generoso para o onend; se sumir, cancela só este pedaço e segue
-    clearTimeout(vTimer);vTimer=setTimeout(()=>{if(vc!==c||c.u!==u)return;vKill();vNext(c,Math.max(220,pauseAfter(p)));},p.length*110+4000);};
+    clearTimeout(vTimer);vTimer=setTimeout(function lim(){if(vc!==c||c.u!==u)return;if(SS.speaking&&performance.now()-c.started<p.length*250+15000){vTimer=setTimeout(lim,1500);return;}vKill();vNext(c,Math.max(220,pauseAfter(p)));},p.length*130+5000);};
   u.onend=()=>{vDrop(u);if(u.killed||vc!==c||c.u!==u)return;clearTimeout(vTimer);
     if(!c.started){c.hadStart=true;vStartN++;vCount();vStarted();if(c.st){const f=c.st;c.st=null;f();}}   // terminou sem onstart: falou mesmo assim
     vNext(c,c.i<c.parts.length-1?pauseAfter(p):60);};   // pausa dramática antes do próximo pedaço; depois do último, a linha termina já
   u.onerror=e=>{vDrop(u);if(u.killed)return;vErrN++;vCount();if(e&&e.error==='not-allowed')vUnlocked=false;
     if(vc!==c||c.u!==u)return;clearTimeout(vTimer);vRetry(c,250);};
   // confirmação de início: sem onstart em 1,5 s -> cancela este pedaço e tenta de novo
-  vTimer=setTimeout(()=>{if(vc!==c||c.u!==u||c.started)return;vKill();vRetry(c,220);},1500);
+  vTimer=setTimeout(function chk(){if(vc!==c||c.u!==u||c.started)return;
+    if(SS.speaking&&!SS.paused){c.started=performance.now();c.hadStart=true;vStarted();if(c.st){const f=c.st;c.st=null;f();}   // celular lento: o onstart atrasou mas já está falando
+      vTimer=setTimeout(function lim2(){if(vc!==c||c.u!==u)return;if(SS.speaking&&performance.now()-c.started<p.length*250+15000){vTimer=setTimeout(lim2,1500);return;}vKill();vNext(c,220);},p.length*130+5000);return;}
+    vKill();vRetry(c,220);},3000);
   try{vSay(u);}catch(_){vDrop(u);vErrN++;vCount();vRetry(c,250);}}
 /* entrada do narrador: Piper (se ligada e pronta) com queda automática para a voz do navegador */
 function speakLine(t,done,st){if(!sndOn)return false;const tx=spk(t);if(!tx)return false;
@@ -1307,7 +1310,11 @@ function nNext(){clearTimeout(nSafe);clearTimeout(nGo);nIt=null;nCur=null;nFin=f
     go();if(it.end)try{it.end();}catch(_){}};
   if(speakLine(nCur,fin,go)){
     nGo=setTimeout(go,2000);                                  // voz demorando a começar: o efeito não espera mais
-    nSafe=setTimeout(()=>{if(nId===id&&!ended){if(vc||PV.cur)stopVoice();fin();}},nCur.length*90+pausesOf(chunks(spk(nCur)))+2000+(PV.cur?3500:0));  // voz falhou: o jogo segue (velocidade 0.95 + pausas; Piper: + prazo da síntese)
+    const nSafeChk=()=>{if(nId!==id||ended)return;
+      const live=PV.cur||(vc&&(vc.u||vc.wait)&&SS&&(SS.speaking||SS.pending));   // ainda falando: não corta, espera mais
+      if(live&&performance.now()-nStart<nCur.length*200+12000){nSafe=setTimeout(nSafeChk,1500);return;}
+      if(vc||PV.cur)stopVoice();fin();};
+    nSafe=setTimeout(nSafeChk,nCur.length*90+pausesOf(chunks(spk(nCur)))+2000+(PV.cur?3500:0));  // voz falhou: o jogo segue (velocidade 0.95 + pausas; Piper: + prazo da síntese)
   }else{go();nSafe=setTimeout(fin,nCur.length*45+800);}}       // sem voz: tempo de leitura da legenda
 function narrTick(dt){
   if(nCur&&nShown<nCur.length){nShown=Math.min(nCur.length,nShown+dt*25);const e=$('narrT');e.textContent=nCur.slice(0,Math.ceil(nShown));e.scrollTop=e.scrollHeight;}
@@ -3020,8 +3027,9 @@ let loopErrAt=-1e9;
 function loop(t){try{loopBody(t);}catch(err){safe(()=>{const k=Math.min(2,window.devicePixelRatio||1);cx.restore();cx.setTransform(k,0,0,k,0,0);});
     if(performance.now()-loopErrAt>5000){loopErrAt=performance.now();try{console.error('[lobo] erro no quadro (jogo segue)',err);}catch(_){}}}
   requestAnimationFrame(loop);}
-function loopBody(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;Tm+=dt;
-  if(!PAUSED&&(started||state==='lobby'||state==='entry'))safe(()=>tickGame(dt),'fase do jogo');
+function loopBody(t){const rdt=Math.min(1,Math.max(0,(t-last)/1000)),dt=Math.min(.05,rdt);last=t;Tm+=dt;
+  /* cronômetros usam o tempo real (celular lento com câmera não deixa 15 s virarem 30 s) */
+  if(!PAUSED&&(started||state==='lobby'||state==='entry'))safe(()=>tickGame(rdt),'fase do jogo');
   camTick();
   watchdog();
   nightMix+=(skyRed-nightMix)*Math.min(1,dt*1.3);
