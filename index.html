@@ -3801,6 +3801,7 @@ function tryCdn(i){
 function loadLM(){
   if(S.lm)return Promise.resolve(S.lm);if(S.lmLoading)return S.lmLoading;
   status('Carregando filtro…');
+  try{if(typeof window.dbg!=='function')window.dbg=function(){};}catch(_){}   /* o jogo tem #dbg; o MediaPipe chama dbg() se existir */
   S.lmLoading=tryCdn(0).then(function(lm){S.lm=lm;S.lmLoading=null;S.detErr=0;if(S.on)status('Câmera ligada · '+STYLES[S.style].name);return lm;})
   .catch(function(e){S.lmLoading=null;var msg=(e&&e.message||String(e||'')).slice(0,80);
     status('Filtro não carregou ('+msg+') · toque na câmera pra tentar de novo');return null;});
