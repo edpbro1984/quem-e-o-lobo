@@ -3068,6 +3068,21 @@ function loopBody(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;Tm+
   safe(()=>fxTop(Tm,dt),'efeitos de tela');
   hud();}
 resize();phaseTxt='QUEM É O LOBO?';subTxt='Digite EU + número da casa pra entrar (ex: eu 12)';
+/* 💾 SALVAR PROGRESSO: ranking dos detetives, Caçador da Vila e nº de partidas ficam guardados no celular.
+   Se a live cair ou a página recarregar, tudo volta como estava (as casas da partida em andamento recomeçam). */
+const SAVE_K='lobo-save';
+function saveNow(){try{localStorage.setItem(SAVE_K,JSON.stringify({v:1,at:Date.now(),hunt,depPen,huntTop,huntPrev,catchNo,matchN}));}catch(_){}}
+(function(){try{const s=JSON.parse(localStorage.getItem(SAVE_K)||'null');if(!s||s.v!==1||!s.hunt)return;
+  for(const id in s.hunt){const x=s.hunt[id];if(x&&typeof x.c==='number'&&x.name)hunt[id]={c:x.c,name:String(x.name),k:x.k||0};}
+  for(const id in (s.depPen||{}))depPen[id]=s.depPen[id];
+  huntTop=s.huntTop&&hunt[s.huntTop]?s.huntTop:null;huntPrev=s.huntPrev||null;catchNo=s.catchNo||0;matchN=s.matchN||0;
+  safe(()=>huntRender(),'ranking salvo');
+  try{console.log('[lobo] progresso restaurado: '+Object.keys(hunt).length+' detetives no ranking');}catch(_){}}catch(err){try{console.warn('[lobo] save',err);}catch(_){}}})();
+{const _ha=huntApply;huntApply=function(){const r=_ha.apply(this,arguments);saveNow();return r;};
+ const _dh=deposeHunter;deposeHunter=function(){const r=_dh.apply(this,arguments);saveNow();return r;};}
+setInterval(saveNow,15000);
+addEventListener('pagehide',saveNow);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow();});
 requestAnimationFrame(loop);
 
 /* ============ EVENTOS DA LIVE ============ */
