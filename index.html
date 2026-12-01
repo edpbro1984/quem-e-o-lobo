@@ -2,6 +2,12 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
 <title>Quem é o Lobo? · A Sombra na Aldeia</title>
+<link rel="manifest" href="manifest.json"/>
+<meta name="theme-color" content="#05050a"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="icon" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
 <style>
   html,body{margin:0;padding:0;width:100vw;height:100vh;height:100dvh;background:#05050a;color:#f2e9e4;
     font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
@@ -119,6 +125,8 @@
   .go{background:#ffd54a;color:#000}.test{background:#ff4a4a;color:#fff}.ghost{background:#2b2b3a;color:#fff;border:1px solid #888}
   #status{text-align:center;opacity:.85;min-height:20px}
   #link{display:none;height:70px;font-size:13px}
+  #bar:not(.x-open)>:not(#x-barTog){display:none!important}
+  #bar #x-barTog[aria-expanded="true"]{border-color:#e8c56a;background:#2a1d08cc}
   #bar{position:fixed;right:6px;top:calc(8px + env(safe-area-inset-top));z-index:7;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
   #bar button{font:inherit;font-size:13px;font-weight:700;padding:8px 10px;min-height:44px;min-width:44px;border-radius:12px;
     border:1px solid #ffffff44;background:#1a1526cc;color:#fff;cursor:pointer}
@@ -279,7 +287,8 @@
 <div class="x-pause" id="x-pause" hidden="" role="button" tabindex="0" aria-label="Continuar o jogo"><p>⏸️ Pausado — já volto!<small>Toque para continuar</small></p></div>
 
 <div id="bar">
-  <button id="cfgBtn" aria-label="Configurações">⚙️</button>
+  <button id="x-barTog" aria-label="Abrir menu" aria-expanded="false">⚙️</button>
+  <button id="cfgBtn" aria-label="Configurações">🛠️</button>
   <button id="snd" aria-label="Som: tudo">🔊</button>
   <button id="x-msgBtn" aria-label="Recado na tela" aria-expanded="false">💬</button>
   <button id="x-pauseBtn" aria-label="Pausar" title="Pausar" aria-pressed="false">⏸️</button>
@@ -3435,7 +3444,7 @@ window.addEventListener('online',()=>{if(wsCfg&&(!ws||ws.readyState>1)){wsTry=0;
 /* ============ INÍCIO (primeiro toque) ============ */
 // The entry panel's buttons are the first tap: unlock audio + voice, fullscreen, wake lock, portrait, then the game runs by itself.
 $('bar').style.display='none';
-let begun=false;
+let begun=false,RESUMING=false;
 function begin(){
   unlock();enterFS();wake();lockPortrait();
   if(begun)return;begun=true;
@@ -3443,7 +3452,7 @@ function begin(){
   camLayout();camLabel();
   setTimeout(startDrone,200);
   setBanner('🏠 Digite EU + número da casa pra entrar (ex: eu 12) · 💬 Vote pelo número da casa',6);
-  say('Quem é o Lobo? A sombra na aldeia. Digite eu e o número da casa pra entrar, tipo eu 12!');
+  if(!RESUMING)say('Quem é o Lobo? A sombra na aldeia. Digite eu e o número da casa pra entrar, tipo eu 12!');
   if(!VOZ)noVoiceBanner();
   // when started from the #u=&k= link there was no tap yet: the first tap finishes the unlock
   document.addEventListener('pointerdown',()=>{unlock();enterFS();wake();lockPortrait();setTimeout(startDrone,200);},{once:true});}
@@ -3569,6 +3578,90 @@ $('x-pauseBtn').onclick=()=>setPause(!PAUSED);
 $('x-pauseCfg').onclick=()=>setPause(!PAUSED);
 $('x-pause').onclick=()=>setPause(false);
 $('x-pause').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setPause(false);}};
+
+/* ⚙️ MENU: só a engrenagem fica na tela; um toque abre/fecha os outros botões */
+(function(){const bar=$('bar'),t=$('x-barTog');if(!bar||!t)return;
+  function setOpen(on){bar.classList.toggle('x-open',on);t.setAttribute('aria-expanded',String(on));t.setAttribute('aria-label',on?'Fechar menu':'Abrir menu');t.textContent=on?'✖️':'⚙️';}
+  setOpen(false);t.onclick=e=>{e.stopPropagation();setOpen(!bar.classList.contains('x-open'));};})();
+
+/* 💾 PARTIDA SALVA: casas, moradores, lobo, rodada, fila e fãs a cada 3 s e ao sair do navegador.
+   Se o Android fechar a aba (sair pra reabrir a live), ao voltar aparece ▶ CONTINUAR PARTIDA. */
+const MATCH_K='lobo-match',MATCH_MAX=3*3600*1000;
+function matchSnap(){
+  const vs={},need=new Set();
+  seats.forEach(s=>{if(s.user)need.add(s.user.id);});
+  waitQ.concat(passQ).forEach(v=>v&&need.add(v.id));if(deleg)need.add(deleg.id);
+  for(const id of Object.keys(fanL).concat(Object.keys(fanG)))need.add(id);
+  need.forEach(id=>{const v=viewers[id];if(v)vs[id]={name:v.name,photo:v.photo||null,bot:!!v.bot,uq:v.uq||null,nick:v.nick||null,act:v.act||0};});
+  return {v:2,at:Date.now(),mode:wsCfg?'live':'test',u:wsCfg?wsCfg.u:null,auto:!!autoT,
+    state,round,started,wolfN,newSince,delegFixed,entryT,matchN,
+    dayHints,evFUsed,fanL,fanG,lastVotes,wolfVoters,
+    deleg:deleg?deleg.id:null,waitQ:waitQ.map(v=>v.id),passQ:passQ.map(v=>v.id),
+    seats:seats.map(s=>s.user?{u:s.user.id,a:!!s.alive,d:!!s.dead,t:!!s.thx}:(s.dead?{u:null,a:false,d:true}:null)),vs};}
+function matchSave(){if(!begun||RESUMING||document.getElementById('x-resume'))return;try{localStorage.setItem(MATCH_K,JSON.stringify(matchSnap()));}catch(_){}}
+function matchLoad(){try{const s=JSON.parse(localStorage.getItem(MATCH_K)||'null');
+  if(!s||s.v!==2||Date.now()-s.at>MATCH_MAX)return null;
+  const n=(s.seats||[]).filter(x=>x&&x.u&&x.a).length;if(!s.started&&n===0)return null;if(s.state==='win'&&n===0)return null;return s;}catch(_){return null;}}
+function matchApply(s){
+  pGen++;tRun=false;try{mobClear();}catch(_){}
+  $('win').hidden=true;$('winM').hidden=true;$('winZ').hidden=true;$('winL').hidden=true;$('card').hidden=true;
+  const now=performance.now();
+  for(const id in s.vs){const x=s.vs[id];const v=getViewer({id,name:x.name,photo:x.photo,bot:x.bot});
+    if(x.uq)v.uq=x.uq;if(x.nick)v.nick=x.nick;v.act=x.act||0;v.seen=now;v.seat=null;v.euAt=now;}
+  seats.forEach((st,i)=>{const x=s.seats[i];st.user=null;st.alive=false;st.dead=false;st.wolf=false;st.shatter=0;st.fade=1;st.thx=false;st.thxP=0;st.claw=null;
+    if(!x)return;st.dead=!!x.d;
+    if(x.u&&viewers[x.u]){st.user=viewers[x.u];st.alive=!!x.a;st.thx=!!x.t&&st.alive;if(st.alive)st.user.seat=i;}});
+  waitQ.length=0;passQ.length=0;
+  (s.waitQ||[]).forEach(id=>{if(viewers[id]&&viewers[id].seat==null)waitQ.push(viewers[id]);});
+  (s.passQ||[]).forEach(id=>{if(viewers[id]&&viewers[id].seat==null)passQ.push(viewers[id]);});
+  deleg=s.deleg&&viewers[s.deleg]?viewers[s.deleg]:null;delegFixed=!!s.delegFixed;
+  round=s.round||0;started=!!s.started;matchN=s.matchN||matchN;newSince=!!s.newSince;wolfCaught=false;
+  dayHints=s.dayHints||[];evFUsed=s.evFUsed||[];fanL=s.fanL||{};fanG=s.fanG||{};lastVotes=s.lastVotes||{};wolfVoters=s.wolfVoters||[];
+  votes={};topList=[];mostVoted=-1;renderVotes([]);
+  wolfN=s.wolfN||0;seats.forEach(x=>{x.wolf=false;});const ws_=seats[wolfN-1];if(ws_&&ws_.alive&&ws_.user)ws_.wolf=true;else wolfN=0;
+  safe(()=>huntRender(),'ranking');
+  const n=alive().length;
+  try{console.log('[lobo] partida restaurada · fase '+s.state+' · rodada '+round+' · '+n+' moradores');}catch(_){}
+  if(started&&s.state!=='win'){
+    if(!wolfN&&n){setWolf(pickWolf());}
+    if(round<1){started=false;matchN=Math.max(0,matchN-1);state='lobby';say('Voltamos! A aldeia continua com '+n+' moradores.');}
+    else{phaseTxt='A PARTIDA CONTINUA';subTxt=n+' moradores na aldeia';say('Voltamos! A partida continua de onde parou, com '+n+' moradores.');startRound(true);}}
+  else if(s.state==='win'){say('Voltamos!');resetGame();}
+  else if(s.state==='entry'){state='entry';entryT=Math.max(12,s.entryT||12);entryFilled=false;say('Voltamos! Ainda dá pra escolher a casa: digite eu e o número.');}
+  else{state='lobby';lastRecruit=0;phaseTxt='QUEM É O LOBO?';say('Voltamos! '+n+' moradores já estão na aldeia.');}
+  setBanner('▶ Partida restaurada: '+n+' moradores · rodada '+Math.max(1,round),6);}
+function matchResume(s){
+  RESUMING=true;
+  try{unlock();}catch(_){}
+  const k=($('k').value||'').trim(),u=(s.u||$('u').value||'').trim().replace(/^@/,'');
+  if(!begun)begin();
+  safe(()=>matchApply(s),'restaurar partida');
+  RESUMING=false;matchSave();
+  if(s.mode==='live'&&u&&k){if(!wsCfg||wsCfg.u!==u||!ws||ws.readyState>1){wsTry=0;connect(u,k,true);}}
+  else if(s.mode==='test'){setStatus('Modo teste');if(s.auto&&!autoT)$('bAuto').onclick();}
+  const b=$('x-resume');if(b)b.remove();}
+(function(){const s=matchLoad();if(!s)return;
+  const n=(s.seats||[]).filter(x=>x&&x.u&&x.a).length,min=Math.max(1,Math.round((Date.now()-s.at)/60000));
+  const css=document.createElement('style');css.textContent=
+   '#x-resume{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:6px;'+
+   'background:linear-gradient(180deg,rgba(64,40,10,.95),rgba(28,16,4,.96));border:2px solid #e8c56a;border-radius:16px;padding:12px 16px 10px;box-shadow:0 0 28px #e8c56a66;width:min(88vw,360px);text-align:center;font-family:system-ui,sans-serif}'+
+   '#x-resume b{color:#ffe9a0;font-size:15px}#x-resume small{color:#f2e9e4cc;font-size:12px}'+
+   '#x-resume button{font:inherit;font-weight:800;font-size:18px;color:#1d1204;background:linear-gradient(180deg,#ffe9a0,#e8c56a 55%,#b8862c);border:0;border-radius:12px;padding:12px 18px;width:100%;min-height:50px}'+
+   '#x-resume .x-no{font-size:12px;font-weight:600;color:#f2e9e4aa;background:none;min-height:30px;padding:4px}';
+  document.head.appendChild(css);
+  const d=document.createElement('div');d.id='x-resume';
+  d.innerHTML='<b>Partida salva há '+min+' min</b><small>'+n+' moradores'+(s.started&&s.round?' · rodada '+s.round:'')+(s.mode==='live'&&s.u?' · @'+s.u:' · modo teste')+'</small>'+
+    '<button id="x-resumeGo">▶ CONTINUAR PARTIDA</button><button class="x-no" id="x-resumeNo">começar do zero</button>';
+  document.body.appendChild(d);
+  $('x-resumeGo').onclick=e=>{e.stopPropagation();matchResume(s);};
+  $('x-resumeNo').onclick=e=>{e.stopPropagation();try{localStorage.removeItem(MATCH_K);}catch(_){}d.remove();};
+  // aberto pelo link com #u=&k= (já entrou no lobby): o botão fica até a partida nova começar
+  const iv=setInterval(()=>{if(!document.getElementById('x-resume')){clearInterval(iv);return;}if(started){clearInterval(iv);d.remove();}},1000);})();
+setInterval(matchSave,3000);
+addEventListener('pagehide',matchSave);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')matchSave();});
+/* app instalável (PWA) */
+if('serviceWorker' in navigator&&/^https:/.test(location.protocol))addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(err=>{try{console.warn('[lobo] sw',err);}catch(_){}});});
 camLayout();
 })();
 </script>
