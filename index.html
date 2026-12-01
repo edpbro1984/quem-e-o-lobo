@@ -1073,7 +1073,7 @@ if(VOZ){pickVoice();
 $('vSel').onchange=e=>{vChoice=e.target.value;try{if(vChoice)localStorage.setItem('lobo-voz',vChoice);else localStorage.removeItem('lobo-voz');}catch(_){}
   pickVoice();gestureSpeak('Esta é a voz do narrador');};
 vozStatus();vCount();
-function spk(t){return t.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,' ').replace(/(?<![\p{L}\p{N}])\p{Lu}{2,}(?![\p{L}\p{N}])/gu,w=>w.toLocaleLowerCase('pt-BR')).replace(/[·—]/g,', ').replace(/\s+/g,' ').trim();}
+function spk(t){return t.replace(/\bADM\b/g,'administrador').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,' ').replace(/(?<![\p{L}\p{N}])\p{Lu}{2,}(?![\p{L}\p{N}])/gu,w=>w.toLocaleLowerCase('pt-BR')).replace(/[·—]/g,', ').replace(/\s+/g,' ').trim();}
 /* pausas dramáticas: cada linha é quebrada em TODA pontuação seguida de espaço (decimais como 1,5 ficam inteiros);
    cada pedaço é uma fala própria na fila, e a pausa depois dele depende da pontuação em que termina */
 function chunks(t){const M=120,out=[];
@@ -2146,19 +2146,18 @@ const ZUADA=['{n} {votaram|votou} errado... {esses aí não acham|esse aí não 
   '{n} {procuraram|procurou} o lobo no galinheiro e {acharam|achou} só a galinha.','{n}, o lobo pediu pra {vocês votarem|você votar} assim de novo na próxima.',
   '{n} {investigaram|investigou} igual quem procura a chave com ela na mão.'];
 /* fim de partida: um recadinho leve pedindo toquinho/curtida, uma vez só, depois do cartão de vitória */
-const CURTE=['Quem gostou da partida, dá aquele toquinho na tela pra aldeia esquentar!',
-  'A fogueira da aldeia funciona à base de curtida, hein!',
-  'Se o lobo te enganou, pelo menos solta uma rosinha pro narrador chorar menos.',
-  'Um mimo pro narrador e ele promete não dormir na próxima noite.',
-  'Toca na tela aí! Cada coraçãozinho espanta um lobo da floresta.',
-  'Curtiu a treta? Uns toquinhos na tela e as tochas da aldeia brilham mais forte!',
-  'O narrador tá rouco de tanto narrar… uma rosinha aí cura na hora.',
-  'Aldeia animada é aldeia com curtida! Bora encher essa tela de coração!',
-  'Quem sobreviveu dá um toquinho. Quem morreu dá dois, pra assombrar com estilo!',
-  'Se você riu pelo menos uma vez, já sabe: toquinho na tela pro galo cantar mais cedo!',
-  'Os moradores juram que curtida espanta lobo. Ciência da aldeia, não se discute!',
-  'Um coraçãozinho na tela e o narrador conta a próxima com mais emoção ainda!',
-  'Gostou? Chama a galera pra aldeia e dá aquele toquinho, que a próxima já vem aí!'];
+const CURTE=['O ADM passou noites construindo essa aldeia… se curtiu, um toquinho na tela ajuda demais!',
+  'Esse jogo foi feito do zero pelo ADM, com muito trabalho. Uma rosinha mostra que valeu a pena!',
+  'Cada curtida diz pro ADM que as madrugadas programando a aldeia valeram. Obrigado, viu?',
+  'Deu trabalho pro ADM erguer cada casinha dessa aldeia. Se puder, um mimo ajuda a manter o jogo vivo.',
+  'O ADM construiu tudo isso na mão, lobo por lobo. Um coraçãozinho na tela já é um baita incentivo!',
+  'Gostou da partida? O ADM ralou pra fazer esse jogo. Um toquinho na tela e ele já fica feliz!',
+  'Sem curtida o ADM chora no teclado… foi muito trabalho montar essa aldeia pra vocês!',
+  'Por trás de cada noite de lobo tem horas de trabalho do ADM. Uma rosinha é o melhor obrigado!',
+  'Se você riu pelo menos uma vez, lembra do ADM que fez esse jogo inteirinho: toquinho na tela!',
+  'O ADM criou essa aldeia com carinho e muito suor. Um presentinho ajuda a trazer novidades!',
+  'Quer mais filtros, mais papéis e mais tretas? Uma curtida ou um mimo incentiva o ADM a continuar!',
+  'Gostou? Chama a galera, dá aquele toquinho e valoriza o trabalho do ADM. A próxima já vem aí!'];
 /* FÃS DA PARTIDA: curtidas e mimos por pessoa, zerados a cada nova partida; mostrados só no fim, ~8 s */
 let fanL={},fanG={},fanT=0;
 function fanNum(){for(const v of arguments){const n=Number(v);if(isFinite(n)&&n>0)return n;}return 0;}
