@@ -354,6 +354,13 @@
 </div>
 
 <script>
+/* teclado do celular: abrir/fechar o teclado muda só a altura; não recria os canvas (a tela apagava e derrubava a live) */
+(function(){var lw=innerWidth,cl=0;
+  function kb(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA');}
+  window.__kb=kb;
+  addEventListener('focusout',function(){cl=performance.now();});
+  addEventListener('resize',function(e){if(innerWidth===lw&&(kb()||performance.now()-cl<1500)){e.stopImmediatePropagation();return;}lw=innerWidth;},true);})();
+
 (function(){
 const $=id=>document.getElementById(id);
 const cv=$('c'),cx=cv.getContext('2d');
@@ -1312,7 +1319,7 @@ function nNext(){clearTimeout(nSafe);clearTimeout(nGo);nIt=null;nCur=null;nFin=f
     nGo=setTimeout(go,2000);                                  // voz demorando a começar: o efeito não espera mais
     const nSafeChk=()=>{if(nId!==id||ended)return;
       const live=PV.cur||(vc&&(vc.u||vc.wait)&&SS&&(SS.speaking||SS.pending));   // ainda falando: não corta, espera mais
-      if(live&&performance.now()-nStart<nCur.length*200+12000){nSafe=setTimeout(nSafeChk,1500);return;}
+      if(live&&performance.now()-nStart<nCur.length*130+6000){nSafe=setTimeout(nSafeChk,1500);return;}
       if(vc||PV.cur)stopVoice();fin();};
     nSafe=setTimeout(nSafeChk,nCur.length*90+pausesOf(chunks(spk(nCur)))+2000+(PV.cur?3500:0));  // voz falhou: o jogo segue (velocidade 0.95 + pausas; Piper: + prazo da síntese)
   }else{go();nSafe=setTimeout(fin,nCur.length*45+800);}}       // sem voz: tempo de leitura da legenda
@@ -3026,12 +3033,17 @@ function fxTop(T,dt){const R=art.reacts;
 let last=performance.now(),Tm=0;
 /* um erro num quadro (desenho, narrador, HUD) nunca para o jogo: o próximo quadro é sempre agendado */
 let loopErrAt=-1e9;
+/* relógio do jogo: tempo real de parede, tocado pelo quadro E por um vigia de 250 ms
+   (se o navegador segurar os quadros — teclado, live, celular lento — o cronômetro não atrasa) */
+let gT=performance.now();
+function gameStep(){const n=performance.now(),d=Math.min(5,Math.max(0,(n-gT)/1000));gT=n;
+  if(!PAUSED&&(started||state==='lobby'||state==='entry'))safe(()=>tickGame(d),'fase do jogo');}
+setInterval(()=>{if(performance.now()-gT>240)gameStep();},250);
 function loop(t){try{loopBody(t);}catch(err){safe(()=>{const k=Math.min(2,window.devicePixelRatio||1);cx.restore();cx.setTransform(k,0,0,k,0,0);});
     if(performance.now()-loopErrAt>5000){loopErrAt=performance.now();try{console.error('[lobo] erro no quadro (jogo segue)',err);}catch(_){}}}
   requestAnimationFrame(loop);}
-function loopBody(t){const rdt=Math.min(1,Math.max(0,(t-last)/1000)),dt=Math.min(.05,rdt);last=t;Tm+=dt;
-  /* cronômetros usam o tempo real (celular lento com câmera não deixa 15 s virarem 30 s) */
-  if(!PAUSED&&(started||state==='lobby'||state==='entry'))safe(()=>tickGame(rdt),'fase do jogo');
+function loopBody(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;Tm+=dt;
+  gameStep();
   camTick();
   watchdog();
   nightMix+=(skyRed-nightMix)*Math.min(1,dt*1.3);
@@ -3829,7 +3841,8 @@ function cover(W,H){var vw=vid.videoWidth||320,vh=vid.videoHeight||240,k=Math.ma
   map.k=k;map.vw=vw;map.vh=vh;map.ox=(W-vw*k)/2;map.oy=(H-vh*k)/2;}
 function detect(now,W,H){
   if(!S.lm||!S.stream||vid.readyState<2)return;
-  if(now-S.lastDet<40)return;                 /* ≤25 fps */
+  if(window.__kb&&window.__kb())return;      /* digitando: câmera descansa, celular folga */
+  if(now-S.lastDet<66)return;                 /* ≤15 fps: leve pro celular e pra live */
   if(S.slow>0){S.slow--;return;}
   if(vid.currentTime===S.lastVF)return;S.lastVF=vid.currentTime;S.lastDet=now;
   var t0=performance.now(),r;
